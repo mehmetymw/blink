@@ -1,0 +1,9 @@
+# Binaries and build artifacts
+*.exe
+*.dll
+*.test
+*.out
+
+# Local IDE / OS files
+.DS_Store
+Thumbs.db
