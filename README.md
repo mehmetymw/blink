@@ -1,28 +1,28 @@
 # Blink
 
-Minimal, odak çalmayan Windows masaüstü göz kırpma ve 20-20-20 hatırlatıcısı.  
-Pure Go + Win32 API + GDI+ ile harici bağımlılık olmadan tek bir `blink.exe` olarak derlenir.
+A minimal, non-intrusive Windows desktop eye-blink and 20-20-20 reminder overlay.  
+Built with pure Go, the Win32 API, and GDI+ — zero external dependencies, zero Electron overhead, compiles into a single `blink.exe`.
 
-## Özellikler
+## Features
 
-- **Transparent, Always-on-Top, Click-Through Overlay**: Ekranın sağ üst köşesinde belirir (`WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`), tıklamaları engellemez ve odak çalmaz.
-- **Blink Reminder**: Varsayılan olarak her 30 saniyede animasyonlu göz kırpma hatırlatıcısı (`Blink slowly · 3×`).
-- **20-20-20 Reminder**: Varsayılan olarak her 20 dakikada 20 saniye uzağa bakma sayacı (`Look 6m away · 20s`).
-- **System Tray**: Sağ/sol tık menüsüyle anlık tetikleme, duraklatma (30 dk / 1 saat / süresiz), süre ayarları ve çıkış.
-- **Idle Detection**: `GetLastInputInfo` ile kullanıcı bilgisayar başında değilken hatırlatmaları duraklatır, döndüğünde sayaçları sıfırlar.
-- **Windows Startup**: Tray menüsünden tek tıkla Windows başlangıcına eklenip çıkarılabilir (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
-- **Opsiyonel ESP32 Humidity Monitor**: Yerel ağdaki ESP32 HTTP endpoint'inden oda nemini okuyup overlay sağında (`40%`) ve tray menüsünde gösterir. Örnek kod `esp32/humidity_server.ino` içindedir.
+- **Transparent, Always-on-Top, Click-Through Overlay**: Appears in the corner of your screen (`WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`), never steals focus, and lets mouse clicks pass straight through.
+- **Blink Reminder**: Shows a smooth animated eye cue (`Blink slowly · 3×`) every 30 seconds by default.
+- **20-20-20 Reminder**: Shows a 20-second countdown (`Look 6m away · 20s`) every 20 minutes to relax your eyes.
+- **System Tray Controls**: Trigger either reminder on demand, pause (30 min, 1 hour, or indefinitely), switch intervals, adjust **Overlay Size** (`1.0×` to `2.0×`), or open settings.
+- **Idle Detection**: Uses `GetLastInputInfo` to automatically pause reminders while you are away from the keyboard and cleanly resets timers when you return.
+- **Windows Startup**: Toggle launch-at-login (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) directly from the tray menu.
+- **Optional ESP32 Humidity Monitor**: Polls a local ESP32 HTTP endpoint and displays room relative humidity (e.g. `40%`) on the overlay and in the tray menu. Includes a ready-to-flash Arduino sketch in [`esp32/humidity_server.ino`](esp32/humidity_server.ino).
 
-## Derleme
+## Build
 
 ```powershell
 go test ./...
 go build -ldflags="-H windowsgui -s -w" -o blink.exe .
 ```
 
-## Yapılandırma
+## Configuration
 
-İlk çalıştırmada `%APPDATA%\Blink\config.json` otomatik oluşturulur ve dosyada yapılan değişiklikler uygulama yeniden başlatılmadan ~2 saniye içinde otomatik uygulanır:
+On first launch, Blink creates `%APPDATA%\Blink\config.json`. Any edits to this file are hot-reloaded automatically within ~2 seconds without restarting:
 
 ```json
 {
@@ -33,13 +33,18 @@ go build -ldflags="-H windowsgui -s -w" -o blink.exe .
   "twenty_interval_min": 20,
   "twenty_duration_sec": 20,
   "idle_threshold_sec": 60,
-  "opacity": 235,
+  "opacity": 248,
+  "scale": 1.3,
   "corner": "top-right",
-  "margin_x": 20,
-  "margin_y": 20,
+  "margin_x": 32,
+  "margin_y": 32,
   "humidity_enabled": false,
   "humidity_url": "http://192.168.1.50/humidity",
   "humidity_poll_sec": 30,
   "humidity_low_threshold": 35
 }
 ```
+
+## ESP32 Humidity Endpoint
+
+Flash [`esp32/humidity_server.ino`](esp32/humidity_server.ino) onto an ESP32 with a DHT22 sensor, set `humidity_url` to your ESP32's IP (`http://<ip>/humidity`), and enable **ESP32 Humidity Monitor** from the system tray menu. Blink accepts JSON payloads such as `{"humidity": 40.2, "temp": 23.1}` or plain numbers like `40`.
