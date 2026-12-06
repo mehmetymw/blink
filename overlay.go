@@ -96,6 +96,7 @@ func (o *overlayWindow) render(snap OverlaySnapshot, cfg Config, hum HumidityRea
 	})
 
 	x, y := computeOverlayPosition(w, h, cfg, o.scale)
+	y += computeSlideOffsetY(snap, h, cfg.Corner)
 
 	if !o.visible {
 		_, _, _ = procSetWindowPos.Call(
@@ -329,12 +330,43 @@ func computeBlinkOpenness(progress float64, count int) float32 {
 	return float32(openness)
 }
 
+func computeSlideOffsetY(snap OverlaySnapshot, h int, corner Corner) int {
+	p := snap.Progress
+	inEnd := 0.14
+	outStart := 0.85
+	if snap.Mode == ModeTwentyTwenty {
+		inEnd = 0.04
+		outStart = 0.95
+	}
+
+	dir := -1.0
+	if corner == CornerBottomLeft || corner == CornerBottomRight {
+		dir = 1.0
+	}
+	travel := float64(h) * 0.7
+
+	if p < inEnd {
+		t := p / inEnd
+		// Cubic ease-out from off-edge into resting spot
+		ease := 1.0 - math.Pow(1.0-t, 3)
+		return int(math.Round(dir * travel * (1.0 - ease)))
+	}
+	if p > outStart {
+		t := (p - outStart) / (1.0 - outStart)
+		ease := math.Pow(t, 2)
+		return int(math.Round(dir * travel * ease))
+	}
+	return 0
+}
+
 func computeOverlayPosition(w, h int, cfg Config, scale float64) (int, int) {
 	wa := getWorkArea()
 	mx := int(math.Round(float64(cfg.MarginX) * scale))
 	my := int(math.Round(float64(cfg.MarginY) * scale))
 
 	switch cfg.Corner {
+	case CornerTopCenter:
+		return (int(wa.Left)+int(wa.Right)-w)/2, int(wa.Top) + my
 	case CornerTopLeft:
 		return int(wa.Left) + mx, int(wa.Top) + my
 	case CornerBottomRight:

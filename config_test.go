@@ -48,8 +48,8 @@ func TestConfigNormalizeBounds(t *testing.T) {
 	if cfg.Scale != 0.8 {
 		t.Fatalf("expected min scale 0.8, got %v", cfg.Scale)
 	}
-	if cfg.Corner != CornerTopRight {
-		t.Fatalf("expected default corner top-right, got %s", cfg.Corner)
+	if cfg.Corner != CornerTopCenter {
+		t.Fatalf("expected default corner top-center, got %s", cfg.Corner)
 	}
 	if cfg.HumidityPollSec != 5 {
 		t.Fatalf("expected min humidity poll 5, got %d", cfg.HumidityPollSec)
@@ -100,5 +100,23 @@ func TestConfigStoreCreateUpdateReload(t *testing.T) {
 	}
 	if reloaded.BlinkIntervalSec != 25 || reloaded.TwentyTwentyEnabled {
 		t.Fatalf("unexpected reloaded config: %+v", reloaded)
+	}
+}
+
+func TestConfigStoreHandlesUTF8BOM(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	bomJSON := append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{"corner":"top-center","scale":1.5}`)...)
+	if err := os.WriteFile(path, bomJSON, 0o644); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	store, err := NewConfigStore(path)
+	if err != nil {
+		t.Fatalf("NewConfigStore failed on UTF-8 BOM: %v", err)
+	}
+	cfg := store.Get()
+	if cfg.Corner != CornerTopCenter || cfg.Scale != 1.5 {
+		t.Fatalf("unexpected config parsed from BOM JSON: %+v", cfg)
 	}
 }

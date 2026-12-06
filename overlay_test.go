@@ -35,3 +35,21 @@ func TestComputeBlinkOpenness(t *testing.T) {
 		t.Fatalf("expected 1.0 after blink window, got %v", got)
 	}
 }
+
+func TestComputeSlideOffsetY(t *testing.T) {
+	// At start of top-center blink, offset should slide down from negative Y
+	startOff := computeSlideOffsetY(OverlaySnapshot{Mode: ModeBlink, Progress: 0.0}, 100, CornerTopCenter)
+	if startOff >= 0 {
+		t.Fatalf("expected negative slide-in offset at start for top-center, got %d", startOff)
+	}
+	// At midpoint, resting offset should be 0
+	midOff := computeSlideOffsetY(OverlaySnapshot{Mode: ModeBlink, Progress: 0.5}, 100, CornerTopCenter)
+	if midOff != 0 {
+		t.Fatalf("expected 0 offset in middle, got %d", midOff)
+	}
+	// At start of bottom-right blink, offset should slide up from positive Y
+	botOff := computeSlideOffsetY(OverlaySnapshot{Mode: ModeBlink, Progress: 0.0}, 100, CornerBottomRight)
+	if botOff <= 0 {
+		t.Fatalf("expected positive slide-in offset at start for bottom-right, got %d", botOff)
+	}
+}

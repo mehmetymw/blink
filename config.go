@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -13,6 +14,7 @@ import (
 type Corner string
 
 const (
+	CornerTopCenter   Corner = "top-center"
 	CornerTopRight    Corner = "top-right"
 	CornerTopLeft     Corner = "top-left"
 	CornerBottomRight Corner = "bottom-right"
@@ -58,9 +60,9 @@ func DefaultConfig() Config {
 		IdleThresholdSec:     60,
 		Opacity:              248,
 		Scale:                1.3,
-		Corner:               CornerTopRight,
+		Corner:               CornerTopCenter,
 		MarginX:              32,
-		MarginY:              32,
+		MarginY:              16,
 		HumidityEnabled:      false,
 		HumidityURL:          "http://192.168.1.50/humidity",
 		HumidityPollSec:      30,
@@ -131,7 +133,7 @@ func (c Config) Normalize() Config {
 	}
 
 	switch c.Corner {
-	case CornerTopRight, CornerTopLeft, CornerBottomRight, CornerBottomLeft:
+	case CornerTopCenter, CornerTopRight, CornerTopLeft, CornerBottomRight, CornerBottomLeft:
 	default:
 		c.Corner = def.Corner
 	}
@@ -238,6 +240,7 @@ func (s *ConfigStore) LoadOrCreate() error {
 	}
 
 	cfg := DefaultConfig()
+	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return err
 	}
@@ -270,6 +273,7 @@ func (s *ConfigStore) ReloadIfChanged() (Config, bool, error) {
 	}
 
 	cfg := DefaultConfig()
+	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return Config{}, false, err
 	}

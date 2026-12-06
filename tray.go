@@ -37,6 +37,12 @@ const (
 	cmdScale125 = 1302
 	cmdScale160 = 1303
 	cmdScale200 = 1304
+
+	cmdPosTopCenter   = 1401
+	cmdPosTopRight    = 1402
+	cmdPosTopLeft     = 1403
+	cmdPosBottomRight = 1404
+	cmdPosBottomLeft  = 1405
 )
 
 type trayController struct {
@@ -194,6 +200,17 @@ func (t *trayController) showMenu(app *blinkApp) {
 		appendChecked(sizeSub, cmdScale160, "Large (1.6×)", math.Abs(cfg.Scale-1.6) < 0.08)
 		appendChecked(sizeSub, cmdScale200, "Extra Large (2.0×)", math.Abs(cfg.Scale-2.0) < 0.08)
 		appendMenuString(menu, MF_POPUP, sizeSub, "Overlay Size")
+	}
+
+	// Position submenu
+	posSub, _, _ := procCreatePopupMenu.Call()
+	if posSub != 0 {
+		appendChecked(posSub, cmdPosTopCenter, "Top-Center (Dynamic Island)", cfg.Corner == CornerTopCenter)
+		appendChecked(posSub, cmdPosTopRight, "Top-Right", cfg.Corner == CornerTopRight)
+		appendChecked(posSub, cmdPosTopLeft, "Top-Left", cfg.Corner == CornerTopLeft)
+		appendChecked(posSub, cmdPosBottomRight, "Bottom-Right", cfg.Corner == CornerBottomRight)
+		appendChecked(posSub, cmdPosBottomLeft, "Bottom-Left", cfg.Corner == CornerBottomLeft)
+		appendMenuString(menu, MF_POPUP, posSub, "Position")
 	}
 
 	appendChecked(menu, cmdToggleHum, "ESP32 Humidity Monitor", cfg.HumidityEnabled)

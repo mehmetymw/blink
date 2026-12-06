@@ -269,6 +269,26 @@ func (a *blinkApp) handleCommand(cmd uint16) {
 		a.updateCfg(func(c *Config) { c.Scale = 2.0 })
 		a.sched.TriggerBlink(now)
 		a.onTick()
+	case cmdPosTopCenter:
+		a.updateCfg(func(c *Config) { c.Corner = CornerTopCenter; c.MarginY = 16 })
+		a.sched.TriggerBlink(now)
+		a.onTick()
+	case cmdPosTopRight:
+		a.updateCfg(func(c *Config) { c.Corner = CornerTopRight; c.MarginY = 32 })
+		a.sched.TriggerBlink(now)
+		a.onTick()
+	case cmdPosTopLeft:
+		a.updateCfg(func(c *Config) { c.Corner = CornerTopLeft; c.MarginY = 32 })
+		a.sched.TriggerBlink(now)
+		a.onTick()
+	case cmdPosBottomRight:
+		a.updateCfg(func(c *Config) { c.Corner = CornerBottomRight; c.MarginY = 32 })
+		a.sched.TriggerBlink(now)
+		a.onTick()
+	case cmdPosBottomLeft:
+		a.updateCfg(func(c *Config) { c.Corner = CornerBottomLeft; c.MarginY = 32 })
+		a.sched.TriggerBlink(now)
+		a.onTick()
 	case cmdToggleHum:
 		a.updateCfg(func(c *Config) { c.HumidityEnabled = !c.HumidityEnabled })
 	case cmdToggleStartup:
