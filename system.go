@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -47,8 +48,8 @@ func getIdleDuration() time.Duration {
 	return time.Duration(elapsedMs) * time.Millisecond
 }
 
-// isStartupEnabled checks whether HKCU\...\Run\Blink exists.
-func isStartupEnabled() bool {
+// getStartupCommand reads HKCU\...\Run\Blink if present.
+func getStartupCommand() (string, bool) {
 	var hKey uintptr
 	rc, _, _ := procRegOpenKeyExW.Call(
 		HKEY_CURRENT_USER,
@@ -58,21 +59,60 @@ func isStartupEnabled() bool {
 		uintptr(unsafe.Pointer(&hKey)),
 	)
 	if rc != ERROR_SUCCESS {
-		return false
+		return "", false
 	}
 	defer procRegCloseKey.Call(hKey)
 
+	valPtr := uintptr(unsafe.Pointer(utf16Ptr(runRegValue)))
 	var dataType uint32
 	var size uint32
 	rc, _, _ = procRegQueryValueExW.Call(
 		hKey,
-		uintptr(unsafe.Pointer(utf16Ptr(runRegValue))),
+		valPtr,
 		0,
 		uintptr(unsafe.Pointer(&dataType)),
 		0,
 		uintptr(unsafe.Pointer(&size)),
 	)
-	return rc == ERROR_SUCCESS && size > 0
+	if rc != ERROR_SUCCESS || size == 0 {
+		return "", false
+	}
+
+	buf := make([]uint16, size/2+1)
+	rc, _, _ = procRegQueryValueExW.Call(
+		hKey,
+		valPtr,
+		0,
+		uintptr(unsafe.Pointer(&dataType)),
+		uintptr(unsafe.Pointer(&buf[0])),
+		uintptr(unsafe.Pointer(&size)),
+	)
+	if rc != ERROR_SUCCESS {
+		return "", false
+	}
+	return syscall.UTF16ToString(buf), true
+}
+
+// isStartupEnabled checks whether HKCU\...\Run\Blink exists.
+func isStartupEnabled() bool {
+	cmd, ok := getStartupCommand()
+	return ok && strings.TrimSpace(cmd) != ""
+}
+
+// syncStartupPath updates HKCU\...\Run\Blink if startup is enabled and the exe was moved.
+func syncStartupPath() {
+	cur, ok := getStartupCommand()
+	if !ok {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	want := `"` + exe + `"`
+	if !strings.EqualFold(strings.TrimSpace(cur), want) {
+		_ = setStartupEnabled(true)
+	}
 }
 
 // setStartupEnabled adds or removes Blink from HKCU\...\Run.

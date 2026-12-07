@@ -45,6 +45,7 @@ func main() {
 	defer releaseSingleInstance(mutex)
 
 	enableDPIAwareness()
+	syncStartupPath()
 
 	gdiToken, err := initGDIPlus()
 	if err != nil {

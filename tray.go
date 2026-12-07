@@ -73,8 +73,8 @@ func (t *trayController) add(tip string) {
 	t.currentIcon = t.iconActive
 	t.lastTip = tip
 	nid := t.makeData(NIF_MESSAGE|NIF_ICON|NIF_TIP, t.currentIcon, tip)
-	_, _, _ = procShellNotifyIconW.Call(NIM_ADD, uintptr(unsafe.Pointer(&nid)))
-	t.added = true
+	ret, _, _ := procShellNotifyIconW.Call(NIM_ADD, uintptr(unsafe.Pointer(&nid)))
+	t.added = ret != 0
 }
 
 func (t *trayController) reAdd() {
@@ -82,13 +82,16 @@ func (t *trayController) reAdd() {
 		t.currentIcon = t.iconActive
 	}
 	nid := t.makeData(NIF_MESSAGE|NIF_ICON|NIF_TIP, t.currentIcon, t.lastTip)
-	_, _, _ = procShellNotifyIconW.Call(NIM_ADD, uintptr(unsafe.Pointer(&nid)))
-	t.added = true
+	ret, _, _ := procShellNotifyIconW.Call(NIM_ADD, uintptr(unsafe.Pointer(&nid)))
+	t.added = ret != 0
 }
 
 func (t *trayController) update(active bool, tip string) {
 	if !t.added {
-		return
+		t.reAdd()
+		if !t.added {
+			return
+		}
 	}
 	wantIcon := t.iconActive
 	if !active && t.iconPaused != 0 {
