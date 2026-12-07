@@ -14,6 +14,8 @@ func TestConfigNormalizeBounds(t *testing.T) {
 		BlinkCount:           99,
 		TwentyIntervalMin:    0,
 		TwentyDurationSec:    2,
+		PostureIntervalMin:   1,
+		PostureDurationMs:    500,
 		IdleThresholdSec:     -10,
 		Opacity:              10,
 		Scale:                0.2,
@@ -38,6 +40,12 @@ func TestConfigNormalizeBounds(t *testing.T) {
 	}
 	if cfg.TwentyDurationSec != 5 {
 		t.Fatalf("expected min 20-20-20 duration 5, got %d", cfg.TwentyDurationSec)
+	}
+	if cfg.PostureIntervalMin != 5 {
+		t.Fatalf("expected min posture interval 5, got %d", cfg.PostureIntervalMin)
+	}
+	if cfg.PostureDurationMs != 2000 {
+		t.Fatalf("expected min posture duration 2000, got %d", cfg.PostureDurationMs)
 	}
 	if cfg.IdleThresholdSec != 60 {
 		t.Fatalf("expected default idle threshold 60, got %d", cfg.IdleThresholdSec)

@@ -12,6 +12,7 @@ const (
 	ModeNone OverlayMode = iota
 	ModeBlink
 	ModeTwentyTwenty
+	ModePosture
 )
 
 // OverlaySnapshot describes the exact visual state to render at a point in time.
@@ -25,9 +26,10 @@ type OverlaySnapshot struct {
 	Idle             bool
 	NextBlinkIn      time.Duration
 	NextTwentyIn     time.Duration
+	NextPostureIn    time.Duration
 }
 
-// Scheduler manages Blink and 20-20-20 timing, idle pausing, and manual overrides.
+// Scheduler manages Blink, 20-20-20, and posture timing, idle pausing, and manual overrides.
 type Scheduler struct {
 	cfg Config
 
@@ -40,6 +42,7 @@ type Scheduler struct {
 	modeEnd     time.Time
 	nextBlink   time.Time
 	nextTwenty  time.Time
+	nextPosture time.Time
 	initialized bool
 }
 
@@ -54,6 +57,7 @@ func NewScheduler(cfg Config, now time.Time) *Scheduler {
 func (s *Scheduler) resetTimers(now time.Time) {
 	s.nextBlink = now.Add(time.Duration(s.cfg.BlinkIntervalSec) * time.Second)
 	s.nextTwenty = now.Add(time.Duration(s.cfg.TwentyIntervalMin) * time.Minute)
+	s.nextPosture = now.Add(time.Duration(s.cfg.PostureIntervalMin) * time.Minute)
 }
 
 // ApplyConfig updates configuration while preserving remaining ratios reasonably.
@@ -67,7 +71,13 @@ func (s *Scheduler) ApplyConfig(cfg Config, now time.Time) {
 	if old.TwentyIntervalMin != s.cfg.TwentyIntervalMin || old.TwentyTwentyEnabled != s.cfg.TwentyTwentyEnabled {
 		s.nextTwenty = now.Add(time.Duration(s.cfg.TwentyIntervalMin) * time.Minute)
 	}
+	if old.PostureIntervalMin != s.cfg.PostureIntervalMin || old.PostureEnabled != s.cfg.PostureEnabled {
+		s.nextPosture = now.Add(time.Duration(s.cfg.PostureIntervalMin) * time.Minute)
+	}
 	if !s.cfg.TwentyTwentyEnabled && s.mode == ModeTwentyTwenty {
+		s.mode = ModeNone
+	}
+	if !s.cfg.PostureEnabled && s.mode == ModePosture {
 		s.mode = ModeNone
 	}
 }
@@ -119,6 +129,16 @@ func (s *Scheduler) TriggerTwenty(now time.Time) {
 	s.nextBlink = s.modeEnd.Add(time.Duration(s.cfg.BlinkIntervalSec) * time.Second)
 }
 
+// TriggerPosture immediately starts a posture correction reminder overlay.
+func (s *Scheduler) TriggerPosture(now time.Time) {
+	s.mode = ModePosture
+	s.modeStart = now
+	s.modeEnd = now.Add(time.Duration(s.cfg.PostureDurationMs) * time.Millisecond)
+	s.nextPosture = now.Add(time.Duration(s.cfg.PostureIntervalMin) * time.Minute)
+	// Avoid overlapping a blink reminder right after the posture cue.
+	s.nextBlink = s.modeEnd.Add(time.Duration(s.cfg.BlinkIntervalSec) * time.Second)
+}
+
 // Tick advances the scheduler to now given the user's current OS idle duration.
 func (s *Scheduler) Tick(now time.Time, idleFor time.Duration) OverlaySnapshot {
 	if !s.initialized {
@@ -149,7 +169,7 @@ func (s *Scheduler) Tick(now time.Time, idleFor time.Duration) OverlaySnapshot {
 	if s.mode != ModeNone && !now.Before(s.modeEnd) {
 		finished := s.mode
 		s.mode = ModeNone
-		if finished == ModeTwentyTwenty {
+		if finished == ModeTwentyTwenty || finished == ModePosture {
 			s.nextBlink = now.Add(time.Duration(s.cfg.BlinkIntervalSec) * time.Second)
 		}
 	}
@@ -158,6 +178,8 @@ func (s *Scheduler) Tick(now time.Time, idleFor time.Duration) OverlaySnapshot {
 	if !s.paused && !s.isIdle && s.mode == ModeNone {
 		if s.cfg.TwentyTwentyEnabled && !now.Before(s.nextTwenty) {
 			s.TriggerTwenty(now)
+		} else if s.cfg.PostureEnabled && !now.Before(s.nextPosture) {
+			s.TriggerPosture(now)
 		} else if !now.Before(s.nextBlink) {
 			s.TriggerBlink(now)
 		}
@@ -168,13 +190,14 @@ func (s *Scheduler) Tick(now time.Time, idleFor time.Duration) OverlaySnapshot {
 
 func (s *Scheduler) snapshot(now time.Time) OverlaySnapshot {
 	snap := OverlaySnapshot{
-		Mode:         s.mode,
-		BlinkCount:   s.cfg.BlinkCount,
-		TotalSeconds: s.cfg.TwentyDurationSec,
-		Paused:       s.paused,
-		Idle:         s.isIdle,
-		NextBlinkIn:  maxDuration(0, s.nextBlink.Sub(now)),
-		NextTwentyIn: maxDuration(0, s.nextTwenty.Sub(now)),
+		Mode:          s.mode,
+		BlinkCount:    s.cfg.BlinkCount,
+		TotalSeconds:  s.cfg.TwentyDurationSec,
+		Paused:        s.paused,
+		Idle:          s.isIdle,
+		NextBlinkIn:   maxDuration(0, s.nextBlink.Sub(now)),
+		NextTwentyIn:  maxDuration(0, s.nextTwenty.Sub(now)),
+		NextPostureIn: maxDuration(0, s.nextPosture.Sub(now)),
 	}
 
 	if s.mode != ModeNone {
@@ -213,15 +236,26 @@ func (s *Scheduler) StatusSummary(now time.Time) string {
 		return "Idle (paused)"
 	}
 	blinkSec := int(maxDuration(0, s.nextBlink.Sub(now)).Round(time.Second).Seconds())
-	if !s.cfg.TwentyTwentyEnabled {
-		return fmt.Sprintf("Active · Blink in %ds", blinkSec)
+	parts := fmt.Sprintf("Active · Blink %ds", blinkSec)
+	if s.cfg.TwentyTwentyEnabled {
+		twentyMin := int(maxDuration(0, s.nextTwenty.Sub(now)).Round(time.Minute).Minutes())
+		if twentyMin < 1 {
+			twentySec := int(maxDuration(0, s.nextTwenty.Sub(now)).Round(time.Second).Seconds())
+			parts += fmt.Sprintf(" · 20-20-20 %ds", twentySec)
+		} else {
+			parts += fmt.Sprintf(" · 20-20-20 %dm", twentyMin)
+		}
 	}
-	twentyMin := int(maxDuration(0, s.nextTwenty.Sub(now)).Round(time.Minute).Minutes())
-	if twentyMin < 1 {
-		twentySec := int(maxDuration(0, s.nextTwenty.Sub(now)).Round(time.Second).Seconds())
-		return fmt.Sprintf("Active · Blink %ds · 20-20-20 %ds", blinkSec, twentySec)
+	if s.cfg.PostureEnabled {
+		postureMin := int(maxDuration(0, s.nextPosture.Sub(now)).Round(time.Minute).Minutes())
+		if postureMin < 1 {
+			postureSec := int(maxDuration(0, s.nextPosture.Sub(now)).Round(time.Second).Seconds())
+			parts += fmt.Sprintf(" · Posture %ds", postureSec)
+		} else {
+			parts += fmt.Sprintf(" · Posture %dm", postureMin)
+		}
 	}
-	return fmt.Sprintf("Active · Blink %ds · 20-20-20 %dm", blinkSec, twentyMin)
+	return parts
 }
 
 func maxDuration(a, b time.Duration) time.Duration {

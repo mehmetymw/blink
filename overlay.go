@@ -52,18 +52,19 @@ func (o *overlayWindow) render(snap OverlaySnapshot, cfg Config, hum HumidityRea
 	showHum := cfg.HumidityEnabled && hum.Available
 
 	var baseW, baseH int
-	if snap.Mode == ModeBlink {
+	switch snap.Mode {
+	case ModeBlink:
 		baseW = 360
 		baseH = 82
-		if showHum {
-			baseW += 88
-		}
-	} else {
+	case ModePosture:
+		baseW = 415
+		baseH = 92
+	default:
 		baseW = 430
 		baseH = 98
-		if showHum {
-			baseW += 88
-		}
+	}
+	if showHum {
+		baseW += 88
 	}
 
 	w := int(math.Round(float64(baseW) * o.scale))
@@ -88,9 +89,12 @@ func (o *overlayWindow) render(snap OverlaySnapshot, cfg Config, hum HumidityRea
 
 	o.surf.draw(func(g uintptr, hdc uintptr) {
 		s := float32(o.scale)
-		if snap.Mode == ModeBlink {
+		switch snap.Mode {
+		case ModeBlink:
 			o.drawBlinkCard(g, hdc, s, float32(w), float32(h), snap, cfg, hum, showHum)
-		} else {
+		case ModePosture:
+			o.drawPostureCard(g, hdc, s, float32(w), float32(h), snap, cfg, hum, showHum)
+		default:
 			o.drawTwentyCard(g, hdc, s, float32(w), float32(h), snap, cfg, hum, showHum)
 		}
 	})
@@ -255,6 +259,61 @@ func (o *overlayWindow) drawTwentyCard(g, hdc uintptr, s, w, h float32, snap Ove
 	}
 }
 
+func (o *overlayWindow) drawPostureCard(g, hdc uintptr, s, w, h float32, snap OverlaySnapshot, cfg Config, hum HumidityReading, showHum bool) {
+	radius := 24 * s
+	// Luminous emerald-mint rim + deep dark slate-emerald body to distinguish posture checks at a glance
+	fillRoundedRect(g, argb(225, 52, 211, 153), 0, 0, w, h, radius)
+	fillRoundedRect(g, argb(250, 12, 24, 22), 2.2*s, 2.2*s, w-4.4*s, h-4.4*s, radius-2.2*s)
+
+	uprightness := computePostureUprightness(snap.Progress)
+	iconCX := 44 * s
+	iconCY := h * 0.5
+
+	haloAlpha := uint8(34 + 44*uprightness)
+	fillCircle(g, argb(haloAlpha, 52, 211, 153), iconCX, iconCY, 27*s)
+
+	drawPostureIcon(
+		g,
+		iconCX, iconCY, s,
+		uprightness,
+		argb(255, 244, 252, 248),
+		argb(255, 52, 211, 153),
+	)
+
+	fontTitle := newFont(hdc, "Segoe UI", int32(math.Round(23*float64(s))), 600)
+	defer deleteFont(fontTitle)
+	fontSub := newFont(hdc, "Segoe UI", int32(math.Round(16.5*float64(s))), 400)
+	defer deleteFont(fontSub)
+
+	titleBrush := newBrush(argb(255, 255, 255, 255))
+	defer deleteBrush(titleBrush)
+	subBrush := newBrush(argb(225, 180, 224, 206))
+	defer deleteBrush(subBrush)
+
+	textRight := w - 24*s
+	if showHum {
+		textRight = w - 98*s
+	}
+
+	drawText(g, fontTitle, titleBrush, "Sit tall · Relax shoulders", rectF{
+		X:      84 * s,
+		Y:      14 * s,
+		Width:  textRight - 84*s,
+		Height: 34 * s,
+	}, stringAlignmentNear, stringAlignmentCenter)
+
+	drawText(g, fontSub, subBrush, "Posture check · Straighten neck", rectF{
+		X:      84 * s,
+		Y:      49 * s,
+		Width:  textRight - 84*s,
+		Height: 26 * s,
+	}, stringAlignmentNear, stringAlignmentCenter)
+
+	if showHum {
+		drawHumidityBadge(g, hdc, s, w-92*s, h, hum, cfg.HumidityLowThreshold)
+	}
+}
+
 func drawHumidityBadge(g, hdc uintptr, s, x, cardH float32, hum HumidityReading, lowThreshold int) {
 	// Subtle vertical divider
 	fillRoundedRect(g, argb(58, 255, 255, 255), x-6*s, 18*s, 1.5*s, cardH-36*s, 0.75*s)
@@ -295,9 +354,13 @@ func computeFadeAlpha(snap OverlaySnapshot) float64 {
 	}
 	inEnd := 0.10
 	outStart := 0.84
-	if snap.Mode == ModeTwentyTwenty {
+	switch snap.Mode {
+	case ModeTwentyTwenty:
 		inEnd = 0.03
 		outStart = 0.96
+	case ModePosture:
+		inEnd = 0.08
+		outStart = 0.88
 	}
 	if p < inEnd {
 		return p / inEnd
@@ -330,13 +393,29 @@ func computeBlinkOpenness(progress float64, count int) float32 {
 	return float32(openness)
 }
 
+func computePostureUprightness(progress float64) float32 {
+	if progress <= 0.12 {
+		return 0.0
+	}
+	if progress >= 0.55 {
+		return 1.0
+	}
+	t := (progress - 0.12) / (0.55 - 0.12)
+	// Smooth cubic ease-out into upright alignment
+	return float32(1.0 - math.Pow(1.0-t, 3))
+}
+
 func computeSlideOffsetY(snap OverlaySnapshot, h int, corner Corner) int {
 	p := snap.Progress
 	inEnd := 0.14
 	outStart := 0.85
-	if snap.Mode == ModeTwentyTwenty {
+	switch snap.Mode {
+	case ModeTwentyTwenty:
 		inEnd = 0.04
 		outStart = 0.95
+	case ModePosture:
+		inEnd = 0.10
+		outStart = 0.88
 	}
 
 	dir := -1.0

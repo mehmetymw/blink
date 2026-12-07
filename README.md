@@ -8,7 +8,8 @@ Built with pure Go, the Win32 API, and GDI+ — zero external dependencies, zero
 - **Transparent, Always-on-Top, Click-Through Overlay**: Slides smoothly into the top-center of your screen like a Dynamic Island (`WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`), never steals focus, and lets mouse clicks pass straight through.
 - **Blink Reminder**: Shows a smooth animated eye cue (`Blink slowly · 3×`) every 30 seconds by default.
 - **20-20-20 Reminder**: Shows a 20-second countdown (`Look 6m away · 20s`) every 20 minutes to relax your eyes.
-- **System Tray Controls**: Trigger either reminder on demand, pause (30 min, 1 hour, or indefinitely), switch intervals, adjust **Overlay Size** (`1.0×` to `2.0×`) and **Position** (`Top-Center`, corners), or open settings.
+- **Posture Reminder**: Shows a 6-second emerald posture check (`Sit tall · Relax shoulders`) every 30 minutes by default.
+- **System Tray Controls**: Trigger any reminder on demand, pause (30 min, 1 hour, or indefinitely), switch intervals, adjust **Overlay Size** (`1.0×` to `2.0×`) and **Position** (`Top-Center`, corners), or open settings.
 - **Idle Detection**: Uses `GetLastInputInfo` to automatically pause reminders while you are away from the keyboard and cleanly resets timers when you return.
 - **Windows Startup**: Toggle launch-at-login (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) directly from the tray menu.
 - **Optional ESP32 Humidity Monitor**: Polls a local ESP32 HTTP endpoint and displays room relative humidity (e.g. `40%`) on the overlay and in the tray menu. Includes a ready-to-flash Arduino sketch in [`esp32/humidity_server.ino`](esp32/humidity_server.ino).
@@ -32,6 +33,9 @@ On first launch, Blink creates `%APPDATA%\Blink\config.json`. Any edits to this 
   "twenty_twenty_enabled": true,
   "twenty_interval_min": 20,
   "twenty_duration_sec": 20,
+  "posture_enabled": true,
+  "posture_interval_min": 30,
+  "posture_duration_ms": 6000,
   "idle_threshold_sec": 60,
   "opacity": 248,
   "scale": 1.3,

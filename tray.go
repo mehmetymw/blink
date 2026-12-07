@@ -11,15 +11,16 @@ const (
 	wmTrayCallback = WM_APP + 1
 	trayIconID     = 1
 
-	cmdTriggerBlink  = 1001
-	cmdTriggerTwenty = 1002
-	cmdTogglePause   = 1003
-	cmdPause30Min    = 1004
-	cmdPause1Hour    = 1005
-	cmdToggleStartup = 1006
-	cmdToggleHum     = 1007
-	cmdOpenConfig    = 1008
-	cmdQuit          = 1009
+	cmdTriggerBlink   = 1001
+	cmdTriggerTwenty  = 1002
+	cmdTogglePause    = 1003
+	cmdPause30Min     = 1004
+	cmdPause1Hour     = 1005
+	cmdToggleStartup  = 1006
+	cmdToggleHum      = 1007
+	cmdOpenConfig     = 1008
+	cmdQuit           = 1009
+	cmdTriggerPosture = 1010
 
 	cmdBlink15 = 1101
 	cmdBlink20 = 1102
@@ -43,6 +44,12 @@ const (
 	cmdPosTopLeft     = 1403
 	cmdPosBottomRight = 1404
 	cmdPosBottomLeft  = 1405
+
+	cmdPosture15  = 1501
+	cmdPosture30  = 1502
+	cmdPosture45  = 1503
+	cmdPosture60  = 1504
+	cmdPostureOff = 1505
 )
 
 type trayController struct {
@@ -159,6 +166,7 @@ func (t *trayController) showMenu(app *blinkApp) {
 	appendMenuSeparator(menu)
 	appendMenuString(menu, MF_STRING, cmdTriggerBlink, "Blink Now")
 	appendMenuString(menu, MF_STRING, cmdTriggerTwenty, "20-20-20 Break Now")
+	appendMenuString(menu, MF_STRING, cmdTriggerPosture, "Posture Check Now")
 	appendMenuSeparator(menu)
 
 	if app.sched.IsPaused(now) {
@@ -190,6 +198,17 @@ func (t *trayController) showMenu(app *blinkApp) {
 		appendChecked(twentySub, cmdTwenty45, "Every 45 minutes", cfg.TwentyTwentyEnabled && cfg.TwentyIntervalMin == 45)
 		appendChecked(twentySub, cmdTwentyOff, "Disabled", !cfg.TwentyTwentyEnabled)
 		appendMenuString(menu, MF_POPUP, twentySub, "20-20-20 Reminder")
+	}
+
+	// Posture reminder submenu
+	postureSub, _, _ := procCreatePopupMenu.Call()
+	if postureSub != 0 {
+		appendChecked(postureSub, cmdPosture15, "Every 15 minutes", cfg.PostureEnabled && cfg.PostureIntervalMin == 15)
+		appendChecked(postureSub, cmdPosture30, "Every 30 minutes (Default)", cfg.PostureEnabled && cfg.PostureIntervalMin == 30)
+		appendChecked(postureSub, cmdPosture45, "Every 45 minutes", cfg.PostureEnabled && cfg.PostureIntervalMin == 45)
+		appendChecked(postureSub, cmdPosture60, "Every 60 minutes", cfg.PostureEnabled && cfg.PostureIntervalMin == 60)
+		appendChecked(postureSub, cmdPostureOff, "Disabled", !cfg.PostureEnabled)
+		appendMenuString(menu, MF_POPUP, postureSub, "Posture Reminder")
 	}
 
 	// Overlay size submenu

@@ -224,6 +224,9 @@ func (a *blinkApp) handleCommand(cmd uint16) {
 	case cmdTriggerTwenty:
 		a.sched.TriggerTwenty(now)
 		a.onTick()
+	case cmdTriggerPosture:
+		a.sched.TriggerPosture(now)
+		a.onTick()
 	case cmdTogglePause:
 		a.sched.SetPaused(!a.sched.IsPaused(now), now)
 		a.onTick()
@@ -253,6 +256,16 @@ func (a *blinkApp) handleCommand(cmd uint16) {
 		a.updateCfg(func(c *Config) { c.TwentyTwentyEnabled = true; c.TwentyIntervalMin = 45 })
 	case cmdTwentyOff:
 		a.updateCfg(func(c *Config) { c.TwentyTwentyEnabled = false })
+	case cmdPosture15:
+		a.updateCfg(func(c *Config) { c.PostureEnabled = true; c.PostureIntervalMin = 15 })
+	case cmdPosture30:
+		a.updateCfg(func(c *Config) { c.PostureEnabled = true; c.PostureIntervalMin = 30 })
+	case cmdPosture45:
+		a.updateCfg(func(c *Config) { c.PostureEnabled = true; c.PostureIntervalMin = 45 })
+	case cmdPosture60:
+		a.updateCfg(func(c *Config) { c.PostureEnabled = true; c.PostureIntervalMin = 60 })
+	case cmdPostureOff:
+		a.updateCfg(func(c *Config) { c.PostureEnabled = false })
 	case cmdScale100:
 		a.updateCfg(func(c *Config) { c.Scale = 1.0 })
 		a.sched.TriggerBlink(now)

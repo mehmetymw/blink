@@ -434,6 +434,85 @@ func drawBlinkEye(g uintptr, cx, cy, halfW, maxHalfH, openness, strokeW float32,
 	}
 }
 
+func fillPolygon(g uintptr, color uint32, pts []pointF) {
+	if len(pts) < 3 {
+		return
+	}
+	var path uintptr
+	_, _, _ = procGdipCreatePath.Call(fillModeWinding, uintptr(unsafe.Pointer(&path)))
+	if path == 0 {
+		return
+	}
+	defer procGdipDeletePath.Call(path)
+
+	_, _, _ = procGdipStartPathFigure.Call(path)
+	_, _, _ = procGdipAddPathPolygon.Call(path, uintptr(unsafe.Pointer(&pts[0])), uintptr(len(pts)))
+	_, _, _ = procGdipClosePathFigure.Call(path)
+
+	b := newBrush(color)
+	defer deleteBrush(b)
+	_, _, _ = procGdipFillPath.Call(g, b, path)
+}
+
+// drawPostureIcon draws a minimal seated torso + head silhouette that straightens upright.
+// uprightness ranges from 0.0 (slouched forward) to 1.0 (tall upright alignment).
+func drawPostureIcon(g uintptr, cx, cy, s, uprightness float32, mainColor, accentColor uint32) {
+	if uprightness < 0 {
+		uprightness = 0
+	} else if uprightness > 1 {
+		uprightness = 1
+	}
+
+	leanX := (1.0 - uprightness) * 5.5 * s
+	liftY := uprightness * 2.5 * s
+
+	// Head
+	headX := cx - 1.5*s + leanX
+	headY := cy - 11.5*s - liftY*0.6
+	fillCircle(g, mainColor, headX, headY, 5.2*s)
+
+	// Spine / torso curve as a smooth ribbon from hip (cx-3*s, cy+14*s) to shoulder (cx-2*s+leanX*0.7, cy-3*s-liftY*0.3)
+	hipX := cx - 3.5*s
+	hipY := cy + 13.5*s
+	shX := cx - 2.0*s + leanX*0.75
+	shY := cy - 3.5*s - liftY*0.4
+	midX := (hipX+shX)*0.5 - (1.0-uprightness)*3.2*s
+	midY := (hipY + shY) * 0.5
+
+	const samples = 12
+	pts := make([]pointF, 0, (samples+1)*2)
+	halfW := 3.6 * s
+	for i := 0; i <= samples; i++ {
+		t := float32(i) / float32(samples)
+		u := 1 - t
+		px := u*u*hipX + 2*u*t*midX + t*t*shX
+		py := u*u*hipY + 2*u*t*midY + t*t*shY
+		pts = append(pts, pointF{X: px - halfW, Y: py})
+	}
+	for i := samples; i >= 0; i-- {
+		t := float32(i) / float32(samples)
+		u := 1 - t
+		px := u*u*hipX + 2*u*t*midX + t*t*shX
+		py := u*u*hipY + 2*u*t*midY + t*t*shY
+		pts = append(pts, pointF{X: px + halfW, Y: py})
+	}
+	fillPolygon(g, mainColor, pts)
+
+	// Seated lap/base line
+	fillRoundedRect(g, mainColor, hipX-3.5*s, hipY-2.2*s, 17*s, 5.0*s, 2.5*s)
+
+	// Upward alignment arrow on the right
+	arrowX := cx + 13.0*s
+	arrowTop := cy - 12.0*s - liftY*0.8
+	arrowBot := cy + 2.0*s - liftY*0.8
+	fillRoundedRect(g, accentColor, arrowX-1.4*s, arrowTop+2.5*s, 2.8*s, arrowBot-(arrowTop+2.5*s), 1.4*s)
+	fillPolygon(g, accentColor, []pointF{
+		{X: arrowX, Y: arrowTop},
+		{X: arrowX - 4.8*s, Y: arrowTop + 5.5*s},
+		{X: arrowX + 4.8*s, Y: arrowTop + 5.5*s},
+	})
+}
+
 // createTrayHICON renders a crisp 32x32 eye icon into an HICON for Shell_NotifyIconW.
 func createTrayHICON(active bool) uintptr {
 	const size = 32

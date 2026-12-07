@@ -64,6 +64,17 @@ func TestGDIPlusRenderingAndTrayIcons(t *testing.T) {
 		t.Fatalf("expected non-trivial rendered pixels for 20-20-20 card")
 	}
 
+	// 3. Render Posture card
+	surf.draw(func(g uintptr, hdc uintptr) {
+		ov.drawPostureCard(g, hdc, 1.0, 503, 92, OverlaySnapshot{
+			Mode:     ModePosture,
+			Progress: 0.45,
+		}, cfg, hum, true)
+	})
+	if countNonZeroPixels(surf.bits, surf.width*surf.height) < 500 {
+		t.Fatalf("expected non-trivial rendered pixels for Posture card")
+	}
+
 	// Verify work area & idle query
 	wa := getWorkArea()
 	if wa.Right <= wa.Left || wa.Bottom <= wa.Top {

@@ -33,6 +33,11 @@ type Config struct {
 	TwentyIntervalMin   int  `json:"twenty_interval_min"`
 	TwentyDurationSec   int  `json:"twenty_duration_sec"`
 
+	// Posture reminder settings
+	PostureEnabled     bool `json:"posture_enabled"`
+	PostureIntervalMin int  `json:"posture_interval_min"`
+	PostureDurationMs  int  `json:"posture_duration_ms"`
+
 	// System behavior
 	IdleThresholdSec int     `json:"idle_threshold_sec"`
 	Opacity          uint8   `json:"opacity"`
@@ -57,6 +62,9 @@ func DefaultConfig() Config {
 		TwentyTwentyEnabled:  true,
 		TwentyIntervalMin:    20,
 		TwentyDurationSec:    20,
+		PostureEnabled:       true,
+		PostureIntervalMin:   30,
+		PostureDurationMs:    6000,
 		IdleThresholdSec:     60,
 		Opacity:              248,
 		Scale:                1.3,
@@ -110,6 +118,22 @@ func (c Config) Normalize() Config {
 		c.TwentyDurationSec = 5
 	} else if c.TwentyDurationSec > 120 {
 		c.TwentyDurationSec = 120
+	}
+
+	if c.PostureIntervalMin <= 0 {
+		c.PostureIntervalMin = def.PostureIntervalMin
+	} else if c.PostureIntervalMin < 5 {
+		c.PostureIntervalMin = 5
+	} else if c.PostureIntervalMin > 240 {
+		c.PostureIntervalMin = 240
+	}
+
+	if c.PostureDurationMs <= 0 {
+		c.PostureDurationMs = def.PostureDurationMs
+	} else if c.PostureDurationMs < 2000 {
+		c.PostureDurationMs = 2000
+	} else if c.PostureDurationMs > 20000 {
+		c.PostureDurationMs = 20000
 	}
 
 	if c.IdleThresholdSec < 0 {

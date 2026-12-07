@@ -102,3 +102,36 @@ func TestSchedulerIdleAndPause(t *testing.T) {
 		t.Fatalf("expected timed pause to auto-resume at expiry")
 	}
 }
+
+func TestSchedulerPostureFlow(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.BlinkIntervalSec = 30
+	cfg.TwentyTwentyEnabled = false
+	cfg.PostureEnabled = true
+	cfg.PostureIntervalMin = 30
+	cfg.PostureDurationMs = 6000
+
+	t0 := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	sched := NewScheduler(cfg, t0)
+
+	// At 30m: Posture reminder triggers
+	snap := sched.Tick(t0.Add(30*time.Minute), 0)
+	if snap.Mode != ModePosture {
+		t.Fatalf("expected ModePosture at 30m, got %v", snap.Mode)
+	}
+
+	// Midway through 6s posture reminder
+	snap = sched.Tick(t0.Add(30*time.Minute+3*time.Second), 0)
+	if snap.Mode != ModePosture || snap.Progress < 0.49 || snap.Progress > 0.51 {
+		t.Fatalf("expected ModePosture ~0.5 progress, got mode=%v progress=%v", snap.Mode, snap.Progress)
+	}
+
+	// After 6s: Posture ends and resets nextBlink out by BlinkIntervalSec
+	snap = sched.Tick(t0.Add(30*time.Minute+6*time.Second), 0)
+	if snap.Mode != ModeNone {
+		t.Fatalf("expected ModeNone after posture ends, got %v", snap.Mode)
+	}
+	if snap.NextBlinkIn != 30*time.Second {
+		t.Fatalf("expected next blink reset to 30s after posture, got %v", snap.NextBlinkIn)
+	}
+}
