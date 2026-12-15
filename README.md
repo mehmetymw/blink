@@ -9,7 +9,8 @@ Built with pure Go, the Win32 API, and GDI+ — zero external dependencies, zero
 - **Blink Reminder**: Shows a smooth animated eye cue (`Blink slowly · 3×`) every 30 seconds by default.
 - **20-20-20 Reminder**: Shows a 20-second countdown (`Look 6m away · 20s`) every 20 minutes to relax your eyes.
 - **Posture Reminder**: Shows a 6-second emerald posture check (`Sit tall · Relax shoulders`) every 30 minutes by default.
-- **System Tray Controls**: Trigger any reminder on demand, pause (30 min, 1 hour, or indefinitely), switch intervals, adjust **Overlay Size** (`1.0×` to `2.0×`) and **Position** (`Top-Center`, corners), or open settings.
+- **Global Hotkey (`Ctrl+F7`)**: Quickly pause or resume all reminders from any app with a brief confirmation banner (customizable via tray menu or `config.json`).
+- **System Tray Controls**: Trigger any reminder on demand, pause (30 min, 1 hour, or indefinitely), switch intervals, adjust **Overlay Size** (`1.0×` to `2.0×`) and **Position** (`Top-Center`, corners), configure **Pause Hotkey**, or open settings.
 - **Idle Detection**: Uses `GetLastInputInfo` to automatically pause reminders while you are away from the keyboard and cleanly resets timers when you return.
 - **Windows Startup**: Toggle launch-at-login (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) directly from the tray menu.
 - **Optional ESP32 Humidity Monitor**: Polls a local ESP32 HTTP endpoint and displays room relative humidity (e.g. `40%`) on the overlay and in the tray menu. Includes a ready-to-flash Arduino sketch in [`esp32/humidity_server.ino`](esp32/humidity_server.ino).
@@ -42,6 +43,7 @@ On first launch, Blink creates `%APPDATA%\Blink\config.json`. Any edits to this 
   "corner": "top-center",
   "margin_x": 32,
   "margin_y": 16,
+  "hotkey": "Ctrl+F7",
   "humidity_enabled": false,
   "humidity_url": "http://192.168.1.50/humidity",
   "humidity_poll_sec": 30,

@@ -135,3 +135,35 @@ func TestSchedulerPostureFlow(t *testing.T) {
 		t.Fatalf("expected next blink reset to 30s after posture, got %v", snap.NextBlinkIn)
 	}
 }
+
+func TestSchedulerTogglePauseWithBanner(t *testing.T) {
+	cfg := DefaultConfig()
+	t0 := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	sched := NewScheduler(cfg, t0)
+
+	// Toggle pause on -> shows paused banner for 1.8s
+	paused := sched.TogglePauseWithBanner(t0, "Ctrl+F7")
+	if !paused {
+		t.Fatalf("expected paused=true on first toggle")
+	}
+	snap := sched.Tick(t0.Add(500*time.Millisecond), 0)
+	if snap.Mode != ModeStatus || !snap.StatusPaused || snap.StatusTitle != "Reminders Paused" {
+		t.Fatalf("expected paused ModeStatus banner, got %+v", snap)
+	}
+
+	// After 1.8s: banner hides while staying paused
+	snap = sched.Tick(t0.Add(1900*time.Millisecond), 0)
+	if snap.Mode != ModeNone || !snap.Paused {
+		t.Fatalf("expected ModeNone and Paused=true after banner expires, got %+v", snap)
+	}
+
+	// Toggle pause off -> shows resumed banner and clears pause
+	paused = sched.TogglePauseWithBanner(t0.Add(3*time.Second), "Ctrl+F7")
+	if paused {
+		t.Fatalf("expected paused=false on second toggle")
+	}
+	snap = sched.Tick(t0.Add(3500*time.Millisecond), 0)
+	if snap.Mode != ModeStatus || snap.StatusPaused || snap.StatusTitle != "Reminders Resumed" {
+		t.Fatalf("expected resumed ModeStatus banner, got %+v", snap)
+	}
+}

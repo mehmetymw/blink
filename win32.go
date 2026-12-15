@@ -41,6 +41,8 @@ var (
 	procGetCursorPos                  = user32.NewProc("GetCursorPos")
 	procSetForegroundWindow           = user32.NewProc("SetForegroundWindow")
 	procDestroyIcon                   = user32.NewProc("DestroyIcon")
+	procRegisterHotKey                = user32.NewProc("RegisterHotKey")
+	procUnregisterHotKey              = user32.NewProc("UnregisterHotKey")
 
 	// kernel32
 	procGetModuleHandleW = kernel32.NewProc("GetModuleHandleW")
@@ -95,8 +97,16 @@ const (
 	WM_TIMER       = 0x0113
 	WM_LBUTTONUP   = 0x0202
 	WM_RBUTTONUP   = 0x0205
+	WM_HOTKEY      = 0x0312
 	WM_CONTEXTMENU = 0x007B
 	WM_APP         = 0x8000
+
+	// RegisterHotKey modifiers
+	MOD_ALT      = 0x0001
+	MOD_CONTROL  = 0x0002
+	MOD_SHIFT    = 0x0004
+	MOD_WIN      = 0x0008
+	MOD_NOREPEAT = 0x4000
 
 	// UpdateLayeredWindow
 	AC_SRC_OVER  = 0

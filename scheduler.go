@@ -13,6 +13,7 @@ const (
 	ModeBlink
 	ModeTwentyTwenty
 	ModePosture
+	ModeStatus
 )
 
 // OverlaySnapshot describes the exact visual state to render at a point in time.
@@ -24,6 +25,9 @@ type OverlaySnapshot struct {
 	TotalSeconds     int
 	Paused           bool
 	Idle             bool
+	StatusTitle      string
+	StatusSubtitle   string
+	StatusPaused     bool
 	NextBlinkIn      time.Duration
 	NextTwentyIn     time.Duration
 	NextPostureIn    time.Duration
@@ -37,13 +41,16 @@ type Scheduler struct {
 	pauseUntil time.Time
 	isIdle     bool
 
-	mode        OverlayMode
-	modeStart   time.Time
-	modeEnd     time.Time
-	nextBlink   time.Time
-	nextTwenty  time.Time
-	nextPosture time.Time
-	initialized bool
+	mode         OverlayMode
+	modeStart    time.Time
+	modeEnd      time.Time
+	statusTitle  string
+	statusSub    string
+	statusPaused bool
+	nextBlink    time.Time
+	nextTwenty   time.Time
+	nextPosture  time.Time
+	initialized  bool
 }
 
 // NewScheduler creates a scheduler initialized at now.
@@ -91,6 +98,33 @@ func (s *Scheduler) SetPaused(paused bool, now time.Time) {
 	} else {
 		s.resetTimers(now)
 	}
+}
+
+// TogglePauseWithBanner toggles pause state and shows a brief confirmation banner.
+func (s *Scheduler) TogglePauseWithBanner(now time.Time, hotkeyLabel string) bool {
+	nextPaused := !s.IsPaused(now)
+	s.SetPaused(nextPaused, now)
+
+	s.mode = ModeStatus
+	s.modeStart = now
+	s.modeEnd = now.Add(1800 * time.Millisecond)
+	s.statusPaused = nextPaused
+	if nextPaused {
+		s.statusTitle = "Reminders Paused"
+		if hotkeyLabel != "" {
+			s.statusSub = "Press " + hotkeyLabel + " to resume"
+		} else {
+			s.statusSub = "Use tray menu to resume"
+		}
+	} else {
+		s.statusTitle = "Reminders Resumed"
+		if hotkeyLabel != "" {
+			s.statusSub = "Press " + hotkeyLabel + " to pause"
+		} else {
+			s.statusSub = "All timers active"
+		}
+	}
+	return nextPaused
 }
 
 // PauseFor pauses reminders for a fixed duration.
@@ -190,14 +224,17 @@ func (s *Scheduler) Tick(now time.Time, idleFor time.Duration) OverlaySnapshot {
 
 func (s *Scheduler) snapshot(now time.Time) OverlaySnapshot {
 	snap := OverlaySnapshot{
-		Mode:          s.mode,
-		BlinkCount:    s.cfg.BlinkCount,
-		TotalSeconds:  s.cfg.TwentyDurationSec,
-		Paused:        s.paused,
-		Idle:          s.isIdle,
-		NextBlinkIn:   maxDuration(0, s.nextBlink.Sub(now)),
-		NextTwentyIn:  maxDuration(0, s.nextTwenty.Sub(now)),
-		NextPostureIn: maxDuration(0, s.nextPosture.Sub(now)),
+		Mode:           s.mode,
+		BlinkCount:     s.cfg.BlinkCount,
+		TotalSeconds:   s.cfg.TwentyDurationSec,
+		Paused:         s.paused,
+		Idle:           s.isIdle,
+		StatusTitle:    s.statusTitle,
+		StatusSubtitle: s.statusSub,
+		StatusPaused:   s.statusPaused,
+		NextBlinkIn:    maxDuration(0, s.nextBlink.Sub(now)),
+		NextTwentyIn:   maxDuration(0, s.nextTwenty.Sub(now)),
+		NextPostureIn:  maxDuration(0, s.nextPosture.Sub(now)),
 	}
 
 	if s.mode != ModeNone {

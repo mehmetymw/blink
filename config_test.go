@@ -20,6 +20,7 @@ func TestConfigNormalizeBounds(t *testing.T) {
 		Opacity:              10,
 		Scale:                0.2,
 		Corner:               "invalid",
+		Hotkey:               "invalid",
 		MarginX:              -5,
 		MarginY:              -5,
 		HumidityPollSec:      1,
@@ -58,6 +59,12 @@ func TestConfigNormalizeBounds(t *testing.T) {
 	}
 	if cfg.Corner != CornerTopCenter {
 		t.Fatalf("expected default corner top-center, got %s", cfg.Corner)
+	}
+	if cfg.Hotkey != "Ctrl+F7" {
+		t.Fatalf("expected default hotkey Ctrl+F7 for invalid input, got %q", cfg.Hotkey)
+	}
+	if off := (Config{Hotkey: "off"}).Normalize(); off.Hotkey != "" {
+		t.Fatalf("expected 'off' hotkey to normalize to empty, got %q", off.Hotkey)
 	}
 	if cfg.HumidityPollSec != 5 {
 		t.Fatalf("expected min humidity poll 5, got %d", cfg.HumidityPollSec)

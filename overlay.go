@@ -59,11 +59,14 @@ func (o *overlayWindow) render(snap OverlaySnapshot, cfg Config, hum HumidityRea
 	case ModePosture:
 		baseW = 415
 		baseH = 92
+	case ModeStatus:
+		baseW = 350
+		baseH = 84
 	default:
 		baseW = 430
 		baseH = 98
 	}
-	if showHum {
+	if showHum && snap.Mode != ModeStatus {
 		baseW += 88
 	}
 
@@ -94,6 +97,8 @@ func (o *overlayWindow) render(snap OverlaySnapshot, cfg Config, hum HumidityRea
 			o.drawBlinkCard(g, hdc, s, float32(w), float32(h), snap, cfg, hum, showHum)
 		case ModePosture:
 			o.drawPostureCard(g, hdc, s, float32(w), float32(h), snap, cfg, hum, showHum)
+		case ModeStatus:
+			o.drawStatusCard(g, hdc, s, float32(w), float32(h), snap)
 		default:
 			o.drawTwentyCard(g, hdc, s, float32(w), float32(h), snap, cfg, hum, showHum)
 		}
@@ -314,6 +319,63 @@ func (o *overlayWindow) drawPostureCard(g, hdc uintptr, s, w, h float32, snap Ov
 	}
 }
 
+func (o *overlayWindow) drawStatusCard(g, hdc uintptr, s, w, h float32, snap OverlaySnapshot) {
+	radius := 22 * s
+	rimCol := argb(225, 56, 189, 248)
+	bgCol := argb(250, 13, 20, 32)
+	accentCol := argb(255, 56, 189, 248)
+	haloCol := argb(46, 56, 189, 248)
+	subCol := argb(225, 180, 206, 232)
+	if snap.StatusPaused {
+		rimCol = argb(225, 251, 191, 36)
+		bgCol = argb(250, 26, 22, 14)
+		accentCol = argb(255, 251, 191, 36)
+		haloCol = argb(46, 251, 191, 36)
+		subCol = argb(225, 236, 214, 168)
+	}
+
+	fillRoundedRect(g, rimCol, 0, 0, w, h, radius)
+	fillRoundedRect(g, bgCol, 2.2*s, 2.2*s, w-4.4*s, h-4.4*s, radius-2.2*s)
+
+	cx := 42 * s
+	cy := h * 0.5
+	fillCircle(g, haloCol, cx, cy, 22*s)
+	if snap.StatusPaused {
+		fillRoundedRect(g, accentCol, cx-7*s, cy-9*s, 5*s, 18*s, 2.2*s)
+		fillRoundedRect(g, accentCol, cx+2*s, cy-9*s, 5*s, 18*s, 2.2*s)
+	} else {
+		fillPolygon(g, accentCol, []pointF{
+			{X: cx - 6*s, Y: cy - 10*s},
+			{X: cx - 6*s, Y: cy + 10*s},
+			{X: cx + 10*s, Y: cy},
+		})
+	}
+
+	fontTitle := newFont(hdc, "Segoe UI", int32(math.Round(21*float64(s))), 600)
+	defer deleteFont(fontTitle)
+	fontSub := newFont(hdc, "Segoe UI", int32(math.Round(15.5*float64(s))), 400)
+	defer deleteFont(fontSub)
+
+	titleBrush := newBrush(argb(255, 255, 255, 255))
+	defer deleteBrush(titleBrush)
+	subBrush := newBrush(subCol)
+	defer deleteBrush(subBrush)
+
+	drawText(g, fontTitle, titleBrush, snap.StatusTitle, rectF{
+		X:      76 * s,
+		Y:      12 * s,
+		Width:  w - 96*s,
+		Height: 32 * s,
+	}, stringAlignmentNear, stringAlignmentCenter)
+
+	drawText(g, fontSub, subBrush, snap.StatusSubtitle, rectF{
+		X:      76 * s,
+		Y:      44 * s,
+		Width:  w - 96*s,
+		Height: 24 * s,
+	}, stringAlignmentNear, stringAlignmentCenter)
+}
+
 func drawHumidityBadge(g, hdc uintptr, s, x, cardH float32, hum HumidityReading, lowThreshold int) {
 	// Subtle vertical divider
 	fillRoundedRect(g, argb(58, 255, 255, 255), x-6*s, 18*s, 1.5*s, cardH-36*s, 0.75*s)
@@ -361,6 +423,9 @@ func computeFadeAlpha(snap OverlaySnapshot) float64 {
 	case ModePosture:
 		inEnd = 0.08
 		outStart = 0.88
+	case ModeStatus:
+		inEnd = 0.14
+		outStart = 0.78
 	}
 	if p < inEnd {
 		return p / inEnd
@@ -416,6 +481,9 @@ func computeSlideOffsetY(snap OverlaySnapshot, h int, corner Corner) int {
 	case ModePosture:
 		inEnd = 0.10
 		outStart = 0.88
+	case ModeStatus:
+		inEnd = 0.16
+		outStart = 0.78
 	}
 
 	dir := -1.0

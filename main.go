@@ -32,6 +32,7 @@ type blinkApp struct {
 	trayHwnd          uintptr
 	fastTimer         bool
 	lastConfigCheck   time.Time
+	registeredHotkey  string
 	taskbarCreatedMsg uint32
 }
 
@@ -154,11 +155,26 @@ func (a *blinkApp) createWindows() error {
 
 	a.tray = newTrayController(trayHwnd)
 	a.tray.add("Blink — " + a.sched.StatusSummary(time.Now()))
+	a.syncHotkey(a.store.Get().Hotkey)
 	return nil
+}
+
+func (a *blinkApp) syncHotkey(spec string) {
+	if a.trayHwnd == 0 || spec == a.registeredHotkey {
+		return
+	}
+	if spec == "" {
+		unregisterGlobalHotkey(a.trayHwnd)
+		a.registeredHotkey = ""
+		return
+	}
+	registerGlobalHotkey(a.trayHwnd, spec)
+	a.registeredHotkey = spec
 }
 
 func (a *blinkApp) cleanup() {
 	_, _, _ = procKillTimer.Call(a.trayHwnd, timerTickID)
+	unregisterGlobalHotkey(a.trayHwnd)
 	if a.tray != nil {
 		a.tray.close()
 	}
@@ -194,6 +210,7 @@ func (a *blinkApp) onTick() {
 		if newCfg, changed, err := a.store.ReloadIfChanged(); err == nil && changed {
 			a.sched.ApplyConfig(newCfg, now)
 			a.humidity.ApplyConfig(newCfg)
+			a.syncHotkey(newCfg.Hotkey)
 		}
 	}
 
@@ -303,6 +320,14 @@ func (a *blinkApp) handleCommand(cmd uint16) {
 		a.updateCfg(func(c *Config) { c.Corner = CornerBottomLeft; c.MarginY = 32 })
 		a.sched.TriggerBlink(now)
 		a.onTick()
+	case cmdHotkeyF7:
+		a.updateCfg(func(c *Config) { c.Hotkey = "Ctrl+F7" })
+	case cmdHotkeyCtrlAltB:
+		a.updateCfg(func(c *Config) { c.Hotkey = "Ctrl+Alt+B" })
+	case cmdHotkeyCtrlShiftB:
+		a.updateCfg(func(c *Config) { c.Hotkey = "Ctrl+Shift+B" })
+	case cmdHotkeyOff:
+		a.updateCfg(func(c *Config) { c.Hotkey = "" })
 	case cmdToggleHum:
 		a.updateCfg(func(c *Config) { c.HumidityEnabled = !c.HumidityEnabled })
 	case cmdToggleStartup:
@@ -321,6 +346,14 @@ func (a *blinkApp) updateCfg(fn func(*Config)) {
 	}
 	a.sched.ApplyConfig(cfg, time.Now())
 	a.humidity.ApplyConfig(cfg)
+	a.syncHotkey(cfg.Hotkey)
+	a.onTick()
+}
+
+func (a *blinkApp) togglePauseHotkey() {
+	now := time.Now()
+	cfg := a.store.Get()
+	a.sched.TogglePauseWithBanner(now, cfg.Hotkey)
 	a.onTick()
 }
 
@@ -340,6 +373,11 @@ func trayWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case WM_TIMER:
 		if app != nil && wParam == timerTickID {
 			app.onTick()
+		}
+		return 0
+	case WM_HOTKEY:
+		if app != nil && wParam == globalHotkeyID {
+			app.togglePauseHotkey()
 		}
 		return 0
 	case wmTrayCallback:

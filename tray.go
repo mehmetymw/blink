@@ -50,6 +50,11 @@ const (
 	cmdPosture45  = 1503
 	cmdPosture60  = 1504
 	cmdPostureOff = 1505
+
+	cmdHotkeyF7         = 1601
+	cmdHotkeyCtrlAltB   = 1602
+	cmdHotkeyCtrlShiftB = 1603
+	cmdHotkeyOff        = 1604
 )
 
 type trayController struct {
@@ -172,10 +177,14 @@ func (t *trayController) showMenu(app *blinkApp) {
 	appendMenuString(menu, MF_STRING, cmdTriggerPosture, "Posture Check Now")
 	appendMenuSeparator(menu)
 
+	pauseSuffix := ""
+	if cfg.Hotkey != "" {
+		pauseSuffix = "\t" + cfg.Hotkey
+	}
 	if app.sched.IsPaused(now) {
-		appendMenuString(menu, MF_STRING, cmdTogglePause, "Resume Reminders")
+		appendMenuString(menu, MF_STRING, cmdTogglePause, "Resume Reminders"+pauseSuffix)
 	} else {
-		appendMenuString(menu, MF_STRING, cmdTogglePause, "Pause Reminders")
+		appendMenuString(menu, MF_STRING, cmdTogglePause, "Pause Reminders"+pauseSuffix)
 		appendMenuString(menu, MF_STRING, cmdPause30Min, "Pause for 30 Minutes")
 		appendMenuString(menu, MF_STRING, cmdPause1Hour, "Pause for 1 Hour")
 	}
@@ -233,6 +242,16 @@ func (t *trayController) showMenu(app *blinkApp) {
 		appendChecked(posSub, cmdPosBottomRight, "Bottom-Right", cfg.Corner == CornerBottomRight)
 		appendChecked(posSub, cmdPosBottomLeft, "Bottom-Left", cfg.Corner == CornerBottomLeft)
 		appendMenuString(menu, MF_POPUP, posSub, "Position")
+	}
+
+	// Hotkey submenu
+	hkSub, _, _ := procCreatePopupMenu.Call()
+	if hkSub != 0 {
+		appendChecked(hkSub, cmdHotkeyF7, "Ctrl+F7 (Default)", cfg.Hotkey == "Ctrl+F7")
+		appendChecked(hkSub, cmdHotkeyCtrlAltB, "Ctrl+Alt+B", cfg.Hotkey == "Ctrl+Alt+B")
+		appendChecked(hkSub, cmdHotkeyCtrlShiftB, "Ctrl+Shift+B", cfg.Hotkey == "Ctrl+Shift+B")
+		appendChecked(hkSub, cmdHotkeyOff, "Disabled", cfg.Hotkey == "")
+		appendMenuString(menu, MF_POPUP, hkSub, "Pause Hotkey")
 	}
 
 	appendChecked(menu, cmdToggleHum, "ESP32 Humidity Monitor", cfg.HumidityEnabled)

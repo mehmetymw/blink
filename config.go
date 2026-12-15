@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -45,6 +46,7 @@ type Config struct {
 	Corner           Corner  `json:"corner"`
 	MarginX          int     `json:"margin_x"`
 	MarginY          int     `json:"margin_y"`
+	Hotkey           string  `json:"hotkey"`
 
 	// Optional ESP32 humidity monitor
 	HumidityEnabled      bool   `json:"humidity_enabled"`
@@ -71,6 +73,7 @@ func DefaultConfig() Config {
 		Corner:               CornerTopCenter,
 		MarginX:              32,
 		MarginY:              16,
+		Hotkey:               "Ctrl+F7",
 		HumidityEnabled:      false,
 		HumidityURL:          "http://192.168.1.50/humidity",
 		HumidityPollSec:      30,
@@ -167,6 +170,15 @@ func (c Config) Normalize() Config {
 	}
 	if c.MarginY < 0 {
 		c.MarginY = def.MarginY
+	}
+
+	trimmedHK := strings.TrimSpace(c.Hotkey)
+	if trimmedHK == "" || strings.EqualFold(trimmedHK, "none") || strings.EqualFold(trimmedHK, "off") || strings.EqualFold(trimmedHK, "disabled") {
+		c.Hotkey = ""
+	} else if _, _, label, ok := parseHotkey(trimmedHK); ok {
+		c.Hotkey = label
+	} else {
+		c.Hotkey = def.Hotkey
 	}
 
 	if c.HumidityURL == "" {

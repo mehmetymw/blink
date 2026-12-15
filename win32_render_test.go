@@ -75,6 +75,20 @@ func TestGDIPlusRenderingAndTrayIcons(t *testing.T) {
 		t.Fatalf("expected non-trivial rendered pixels for Posture card")
 	}
 
+	// 4. Render Status banner card
+	surf.draw(func(g uintptr, hdc uintptr) {
+		ov.drawStatusCard(g, hdc, 1.0, 350, 84, OverlaySnapshot{
+			Mode:           ModeStatus,
+			Progress:       0.5,
+			StatusTitle:    "Reminders Paused",
+			StatusSubtitle: "Press Ctrl+F7 to resume",
+			StatusPaused:   true,
+		})
+	})
+	if countNonZeroPixels(surf.bits, surf.width*surf.height) < 500 {
+		t.Fatalf("expected non-trivial rendered pixels for Status card")
+	}
+
 	// Verify work area & idle query
 	wa := getWorkArea()
 	if wa.Right <= wa.Left || wa.Bottom <= wa.Top {
